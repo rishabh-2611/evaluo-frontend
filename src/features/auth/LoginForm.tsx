@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { login } from './auth.api';
+import { login } from '@/api/auth.api';
 import { useAuthStore } from '@/store/auth.store';
 import { ROUTES } from '@/config/constants';
 import { Button } from '@/components/ui/button';
@@ -43,8 +43,8 @@ export function LoginForm() {
 
   const { mutate, isPending } = useMutation({
     mutationFn: login,
-    onSuccess: (user) => {
-      setUser(user);
+    onSuccess: ({ user, token }) => {
+      setUser(user, token);
       toast.success(`Welcome back, ${user.name}!`);
       router.push(ROUTES.dashboard);
     },

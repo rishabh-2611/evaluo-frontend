@@ -3,10 +3,11 @@ import { ExamDetail } from '@/features/exams/ExamDetail';
 
 export const metadata: Metadata = { title: 'Exam Detail' };
 
-export default function ExamDetailPage({
+export default async function ExamDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  return <ExamDetail examId={params.id} />;
+  const { id } = await params;
+  return <ExamDetail examId={id} />;
 }

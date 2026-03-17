@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, Clock, Award, PlayCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { getAvailableExams } from './exams.api';
-import { startAttempt } from '@/features/attempts/attempts.api';
+import { getAvailableExams, startExam as startAttempt } from '@/api/exams.api';
 import { useExamTimerStore } from '@/store/exam-timer.store';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { Exam } from '@/types';

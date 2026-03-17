@@ -1,28 +1,8 @@
-import api from '@/lib/api';
-import { Attempt, Answer } from '@/types';
-
-export async function startAttempt(examId: string): Promise<Attempt> {
-  const { data } = await api.post<Attempt>('/attempts', { examId });
-  return data;
-}
-
-export async function getAttempt(id: string): Promise<Attempt> {
-  const { data } = await api.get<Attempt>(`/attempts/${id}`);
-  return data;
-}
-
-export async function saveAnswer(
-  attemptId: string,
-  answer: Answer,
-): Promise<void> {
-  await api.patch(`/attempts/${attemptId}/answers`, answer);
-}
-
-export async function submitAttempt(attemptId: string): Promise<void> {
-  await api.post(`/attempts/${attemptId}/submit`);
-}
-
-export async function getAttemptsByExam(examId: string): Promise<Attempt[]> {
-  const { data } = await api.get<Attempt[]>(`/exams/${examId}/attempts`);
-  return data;
-}
+// Delegate to the shared API layer.
+// startAttempt → POST /exams/:id/start
+export { startExam as startAttempt } from '@/api/exams.api';
+// saveAnswer → POST /attempts/:id/answer  (body: { questionId, selectedOption: 'A'|'B'|'C'|'D' })
+export { saveAnswer } from '@/api/attempts.api';
+export type { SaveAnswerParams, CorrectOption } from '@/api/attempts.api';
+// submitAttempt → POST /attempts/:id/submit
+export { submitExam as submitAttempt } from '@/api/attempts.api';

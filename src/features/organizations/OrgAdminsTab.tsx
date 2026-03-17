@@ -1,0 +1,264 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { Trash2, UserPlus, Mail, Clock, X } from 'lucide-react';
+
+import { listOrganizationUsers, listOrgInvites, createOrgInvite, revokeOrgInvite } from '@/api/organizations.api';
+import { QUERY_KEYS } from '@/config/constants';
+import { User, Invite } from '@/types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from '@/components/ui/table';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog';
+import { PaginationControls } from '@/components/ui/pagination';
+import { getInitials } from '@/lib/utils';
+
+function InviteStatusBadge({ status }: { status: Invite['status'] }) {
+  const variants: Record<Invite['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
+    PENDING: 'secondary',
+    ACCEPTED: 'default',
+    EXPIRED: 'outline',
+    REVOKED: 'destructive',
+  };
+  return <Badge variant={variants[status]}>{status}</Badge>;
+}
+
+const PAGE_SIZE = 10;
+
+export function OrgAdminsTab({ orgId }: { orgId: string }) {
+  const queryClient = useQueryClient();
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [usersPage, setUsersPage] = useState(1);
+  const [invitesPage, setInvitesPage] = useState(1);
+
+  const { data: allUsers, isLoading: usersLoading } = useQuery({
+    queryKey: [QUERY_KEYS.organizationUsers, orgId, 'ADMIN'],
+    queryFn: async () => {
+      const all = await listOrganizationUsers(orgId);
+      return all.filter((u: User) => u.role === 'ADMIN');
+    },
+  });
+
+  const { data: allInvites, isLoading: invitesLoading } = useQuery({
+    queryKey: [QUERY_KEYS.orgInvites, orgId, 'ADMIN'],
+    queryFn: async () => {
+      const all = await listOrgInvites(orgId);
+      return all.filter((i: Invite) => i.role === 'ADMIN');
+    },
+  });
+
+  const inviteMutation = useMutation({
+    mutationFn: (email: string) => createOrgInvite(orgId, { email, role: 'ADMIN' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.orgInvites, orgId] });
+      toast.success('Invitation sent');
+      setInviteEmail('');
+      setInviteOpen(false);
+    },
+    onError: (err: { response?: { data?: { message?: string } } }) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to send invitation');
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (inviteId: string) => revokeOrgInvite(orgId, inviteId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.orgInvites, orgId] });
+      toast.success('Invitation revoked');
+    },
+    onError: () => toast.error('Failed to revoke invitation'),
+  });
+
+  const users = allUsers ?? [];
+  const invites = allInvites ?? [];
+  const paginatedUsers = users.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE);
+  const paginatedInvites = invites.slice((invitesPage - 1) * PAGE_SIZE, invitesPage * PAGE_SIZE);
+  const pendingCount = invites.filter((i) => i.status === 'PENDING').length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Admins</h2>
+          <p className="text-sm text-muted-foreground">Manage admins for this organization</p>
+        </div>
+
+        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Invite Admin
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Invite an Admin</DialogTitle>
+              <DialogDescription>
+                An invitation email will be sent with a link to create their account.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="admin-email">Email address</Label>
+              <Input
+                id="admin-email"
+                type="email"
+                placeholder="admin@example.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                onClick={() => inviteMutation.mutate(inviteEmail)}
+                disabled={!inviteEmail || inviteMutation.isPending}
+              >
+                <Mail className="mr-2 h-4 w-4" />
+                {inviteMutation.isPending ? 'Sending…' : 'Send Invitation'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Active admins */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Active Admins</CardTitle>
+          <CardDescription>{users.length} admin{users.length !== 1 ? 's' : ''}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {usersLoading ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
+            </div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Admin</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Joined</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedUsers.map((user: User) => (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={user.avatarUrl} alt={user.name} />
+                            <AvatarFallback className="text-xs">{getInitials(user.name)}</AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium">{user.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {format(new Date(user.createdAt), 'MMM d, yyyy')}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {users.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center text-muted-foreground">
+                        No admins yet. Invite one to get started.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+              <PaginationControls
+                page={usersPage}
+                pageSize={PAGE_SIZE}
+                total={users.length}
+                onPageChange={setUsersPage}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pending invitations */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-4 w-4" />
+            Pending Invitations
+          </CardTitle>
+          <CardDescription>
+            {pendingCount} pending invite{pendingCount !== 1 ? 's' : ''}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {invitesLoading ? (
+            <Skeleton className="h-14 w-full" />
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Expires</TableHead>
+                    <TableHead className="w-10" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedInvites.map((invite: Invite) => (
+                    <TableRow key={invite.id}>
+                      <TableCell className="font-medium">{invite.email}</TableCell>
+                      <TableCell><InviteStatusBadge status={invite.status} /></TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {format(new Date(invite.expiresAt), 'MMM d, yyyy')}
+                      </TableCell>
+                      <TableCell>
+                        {invite.status === 'PENDING' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => revokeMutation.mutate(invite.id)}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {invites.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center text-muted-foreground">
+                        No invitations yet
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+              <PaginationControls
+                page={invitesPage}
+                pageSize={PAGE_SIZE}
+                total={invites.length}
+                onPageChange={setInvitesPage}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

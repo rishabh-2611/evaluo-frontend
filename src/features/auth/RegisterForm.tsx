@@ -1,15 +1,16 @@
-'use client';
+﻿'use client';
 
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { register as registerUser } from './auth.api';
+import { register as registerUser, getInviteByToken } from '@/api/auth.api';
 import { useAuthStore } from '@/store/auth.store';
 import { ROUTES } from '@/config/constants';
 import { Button } from '@/components/ui/button';
@@ -32,32 +33,48 @@ const schema = z.object({
     .min(8, 'Password must be at least 8 characters')
     .regex(/[A-Z]/, 'Include at least one uppercase letter')
     .regex(/[0-9]/, 'Include at least one number'),
-  organizationName: z
-    .string()
-    .min(2, 'Organization name must be at least 2 characters'),
+  inviteCode: z.string().min(1, 'Invitation code is required'),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const codeFromUrl = searchParams.get('code') ?? '';
   const setUser = useAuthStore((s) => s.setUser);
+
+  const { data: inviteInfo } = useQuery({
+    queryKey: ['inviteToken', codeFromUrl],
+    queryFn: () => getInviteByToken(codeFromUrl),
+    enabled: codeFromUrl.length > 0,
+    retry: false,
+  });
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
+  useEffect(() => {
+    if (codeFromUrl) setValue('inviteCode', codeFromUrl);
+  }, [codeFromUrl, setValue]);
+
+  useEffect(() => {
+    if (inviteInfo?.email) setValue('email', inviteInfo.email);
+  }, [inviteInfo, setValue]);
+
   const { mutate, isPending } = useMutation({
     mutationFn: registerUser,
-    onSuccess: (user) => {
-      setUser(user);
+    onSuccess: ({ user, token }) => {
+      setUser(user, token);
       toast.success('Account created successfully!');
       router.push(ROUTES.dashboard);
     },
-    onError: () => {
-      toast.error('Registration failed. Please try again.');
+    onError: (err: { response?: { data?: { message?: string } } }) => {
+      toast.error(err?.response?.data?.message ?? 'Registration failed. Please try again.');
     },
   });
 
@@ -70,12 +87,29 @@ export function RegisterForm() {
         </div>
         <CardTitle className="text-2xl">Create account</CardTitle>
         <CardDescription>
-          Set up your organization and get started
+          {inviteInfo
+            ? `You have been invited to join ${inviteInfo.organizationName} as ${inviteInfo.role.toLowerCase()}`
+            : 'Enter your invitation code to get started'}
         </CardDescription>
       </CardHeader>
 
       <form onSubmit={handleSubmit((v) => mutate(v))}>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="inviteCode">Invitation code</Label>
+            <Input
+              id="inviteCode"
+              placeholder="Paste your invitation code"
+              autoComplete="off"
+              readOnly={!!codeFromUrl}
+              className={codeFromUrl ? 'bg-muted' : ''}
+              {...register('inviteCode')}
+            />
+            {errors.inviteCode && (
+              <p className="text-xs text-destructive">{errors.inviteCode.message}</p>
+            )}
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="name">Full name</Label>
             <Input
@@ -96,6 +130,8 @@ export function RegisterForm() {
               type="email"
               placeholder="you@example.com"
               autoComplete="email"
+              readOnly={!!inviteInfo?.email}
+              className={inviteInfo?.email ? 'bg-muted' : ''}
               {...register('email')}
             />
             {errors.email && (
@@ -108,7 +144,7 @@ export function RegisterForm() {
             <Input
               id="password"
               type="password"
-              placeholder="••••••••"
+              placeholder=""
               autoComplete="new-password"
               {...register('password')}
             />
@@ -118,25 +154,11 @@ export function RegisterForm() {
               </p>
             )}
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="organizationName">Organization</Label>
-            <Input
-              id="organizationName"
-              placeholder="Acme Corp"
-              {...register('organizationName')}
-            />
-            {errors.organizationName && (
-              <p className="text-xs text-destructive">
-                {errors.organizationName.message}
-              </p>
-            )}
-          </div>
         </CardContent>
 
         <CardFooter className="flex-col gap-3">
           <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? 'Creating account…' : 'Create account'}
+            {isPending ? 'Creating account' : 'Create account'}
           </Button>
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}

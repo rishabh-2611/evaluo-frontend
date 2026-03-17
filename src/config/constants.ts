@@ -8,10 +8,21 @@ export const ROUTES = {
   exams: '/dashboard/exams',
   examCreate: '/dashboard/exams/create',
   examDetail: (id: string) => `/dashboard/exams/${id}`,
+  examEdit: (id: string) => `/dashboard/exams/${id}/edit`,
   availableExams: '/dashboard/available-exams',
   examAttempt: (id: string) => `/dashboard/exam/${id}`,
   result: (attemptId: string) => `/dashboard/result/${attemptId}`,
   users: '/dashboard/users',
+  admins: '/dashboard/admins',
+  examiners: '/dashboard/examiners',
+  students: '/dashboard/students',
+  questionBank: '/dashboard/question-bank',
+  organizations: '/dashboard/organizations',
+  organizationDetail: (id: string) => `/dashboard/organizations/${id}`,
+  organizationSettings: (id: string) => `/dashboard/organizations/${id}?tab=settings`,
+  organizationUsers: (id: string) => `/dashboard/organizations/${id}/users`,
+  roles: '/dashboard/roles',
+  adminOrgSettings: '/dashboard/organization-settings',
 } as const;
 
 export const QUERY_KEYS = {
@@ -24,9 +35,18 @@ export const QUERY_KEYS = {
   users: 'users',
   user: 'user',
   me: 'me',
+  questions: 'questions',
+  organizations: 'organizations',
+  organization: 'organization',
+  organizationUsers: 'organizationUsers',
+  invites: 'invites',
+  orgInvites: 'orgInvites',
+  platformMetrics: 'platformMetrics',
+  adminOrganization: 'adminOrganization',
 } as const;
 
 export const ROLES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
   ADMIN: 'ADMIN',
   EXAMINER: 'EXAMINER',
   STUDENT: 'STUDENT',

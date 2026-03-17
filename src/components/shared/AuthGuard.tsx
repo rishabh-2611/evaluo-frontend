@@ -2,10 +2,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
-import { getMe } from '@/features/auth/auth.api';
-import { QUERY_KEYS, ROUTES } from '@/config/constants';
+import { ROUTES } from '@/config/constants';
 import { UserRole } from '@/types';
 
 interface AuthGuardProps {
@@ -15,38 +13,23 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
   const router = useRouter();
-  const { user, setUser, clearUser } = useAuthStore();
+  const { user, clearUser, _hasHydrated } = useAuthStore();
 
-  const { isLoading, isError } = useQuery({
-    queryKey: [QUERY_KEYS.me],
-    queryFn: async () => {
-      const me = await getMe();
-      setUser(me);
-      return me;
-    },
-    enabled: !user,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-  });
-
+  // Wait for Zustand to rehydrate from localStorage, then enforce auth.
   useEffect(() => {
-    if (isError) {
+    if (!_hasHydrated) return;
+    if (!user) {
       clearUser();
       router.push(ROUTES.login);
+      return;
     }
-  }, [isError, clearUser, router]);
-
-  useEffect(() => {
-    if (
-      user &&
-      allowedRoles &&
-      !allowedRoles.includes(user.role)
-    ) {
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
       router.push(ROUTES.dashboard);
     }
-  }, [user, allowedRoles, router]);
+  }, [_hasHydrated, user, allowedRoles, clearUser, router]);
 
-  if (isLoading) {
+  // Show spinner until the persisted store has been read.
+  if (!_hasHydrated || !user) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />

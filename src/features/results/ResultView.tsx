@@ -18,7 +18,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-import { getResult } from './results.api';
+import { getAttemptResult as getResult } from '@/api/attempts.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -222,6 +222,12 @@ export function ResultView({ attemptId }: ResultViewProps) {
                     {!qr.selectedOptionId && (
                       <p className="text-sm text-muted-foreground">
                         Not answered
+                      </p>
+                    )}
+                    {qr.explanation && (
+                      <p className="mt-1 text-sm text-muted-foreground border-l-2 border-muted pl-2 italic">
+                        <span className="font-medium not-italic">Explanation:</span>{' '}
+                        {qr.explanation}
                       </p>
                     )}
                   </div>

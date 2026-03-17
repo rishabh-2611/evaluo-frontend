@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { getExam } from '@/features/exams/exams.api';
-import { saveAnswer, submitAttempt } from '@/features/attempts/attempts.api';
+import { getExam } from '@/api/exams.api';
+import { saveAnswer, submitExam as submitAttempt } from '@/api/attempts.api';
+import type { SaveAnswerParams, CorrectOption } from '@/api/attempts.api';
 import { useExamTimerStore } from '@/store/exam-timer.store';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { formatDuration } from '@/lib/utils';
@@ -55,14 +56,8 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
 
   // Auto-save mutation (optimistic – fire and forget)
   const saveAnswerMutation = useMutation({
-    mutationFn: ({
-      questionId,
-      selectedOptionId,
-    }: {
-      questionId: string;
-      selectedOptionId: string;
-    }) =>
-      saveAnswer(attemptId!, { questionId, selectedOptionId }),
+    mutationFn: (params: SaveAnswerParams) =>
+      saveAnswer(attemptId!, params),
   });
 
   const submitMutation = useMutation({
@@ -100,9 +95,15 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
   }, [isRunning, tick, handleAutoSubmit]);
 
   function handleSelectOption(questionId: string, optionId: string) {
-    setAnswer(questionId, optionId);
-    // Optimistic auto-save
-    saveAnswerMutation.mutate({ questionId, selectedOptionId: optionId });
+    setAnswer(questionId, optionId); // store for UI highlighting
+    // Derive the letter (A/B/C/D) from the option's position in the array
+    const optionLetters: CorrectOption[] = ['A', 'B', 'C', 'D'];
+    const question = exam?.questions.find((q) => q.id === questionId);
+    const optionIndex = question?.options.findIndex((o) => o.id === optionId) ?? -1;
+    const selectedOption = optionLetters[optionIndex];
+    if (selectedOption) {
+      saveAnswerMutation.mutate({ questionId, selectedOption });
+    }
   }
 
   if (isLoading || !exam) {

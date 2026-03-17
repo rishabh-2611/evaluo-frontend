@@ -5,9 +5,10 @@ import { FileText, Users, CheckCircle, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/store/auth.store';
-import { getExams } from '@/features/exams/exams.api';
-import { getUsers } from '@/features/users/users.api';
+import { getExams } from '@/api/exams.api';
+import { listUsers as getUsers } from '@/api/admin.api';
 import { QUERY_KEYS } from '@/config/constants';
+import { SuperAdminDashboard } from './SuperAdminDashboard';
 
 function StatCard({
   title,
@@ -44,8 +45,12 @@ function StatCard({
 
 export function DashboardOverview() {
   const { user } = useAuthStore();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isAdmin = user?.role === 'ADMIN';
   const isExaminer = user?.role === 'EXAMINER' || isAdmin;
+
+  // SUPER_ADMIN gets its own platform-level dashboard
+  if (isSuperAdmin) return <SuperAdminDashboard />;
 
   const { data: examsData, isLoading: examsLoading } = useQuery({
     queryKey: [QUERY_KEYS.exams],
@@ -60,9 +65,9 @@ export function DashboardOverview() {
   });
 
   const publishedExams =
-    examsData?.data.filter((e) => e.status === 'PUBLISHED').length ?? 0;
+    examsData?.filter((e) => e.status === 'PUBLISHED').length ?? 0;
   const draftExams =
-    examsData?.data.filter((e) => e.status === 'DRAFT').length ?? 0;
+    examsData?.filter((e) => e.status === 'DRAFT').length ?? 0;
 
   return (
     <div className="space-y-6">
@@ -78,7 +83,7 @@ export function DashboardOverview() {
           <>
             <StatCard
               title="Total Exams"
-              value={examsData?.total ?? 0}
+              value={examsData?.length ?? 0}
               icon={FileText}
               description="All exams in your organization"
               loading={examsLoading}
@@ -102,7 +107,7 @@ export function DashboardOverview() {
         {isAdmin && (
           <StatCard
             title="Total Users"
-            value={usersData?.total ?? 0}
+            value={usersData?.length ?? 0}
             icon={Users}
             description="Members of your organization"
             loading={usersLoading}

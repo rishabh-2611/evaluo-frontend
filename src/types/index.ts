@@ -1,12 +1,12 @@
-export type UserRole = 'ADMIN' | 'EXAMINER' | 'STUDENT';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'EXAMINER' | 'STUDENT';
 
 export interface User {
   id: string;
   email: string;
   name: string;
   role: UserRole;
-  organizationId: string;
-  organizationName: string;
+  organizationId: string | null;
+  organizationName?: string;
   avatarUrl?: string;
   createdAt: string;
 }
@@ -14,8 +14,29 @@ export interface User {
 export interface Organization {
   id: string;
   name: string;
-  slug: string;
-  logoUrl?: string;
+  logo?: string | null;
+  website?: string | null;
+  contactEmail?: string | null;
+  address?: string | null;
+  contactNumber?: string | null;
+  userCount: number;
+  examCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrganizationDetail extends Organization {
+  attemptCount: number;
+  usersByRole: { ADMIN: number; EXAMINER: number; STUDENT: number };
+  examsByStatus: { DRAFT: number; PUBLISHED: number; CLOSED: number };
+}
+
+export interface PlatformMetrics {
+  totalOrganizations: number;
+  totalUsers: number;
+  totalExams: number;
+  totalAttempts: number;
+  usersByRole: { ADMIN: number; EXAMINER: number; STUDENT: number };
 }
 
 // ── Exam ────────────────────────────────────────────────────────────────────
@@ -32,8 +53,27 @@ export interface Question {
   text: string;
   options: Option[];
   correctOptionId: string;
+  explanation?: string | null;
   points: number;
   order: number;
+}
+
+// Question as stored in the bank (raw DB shape)
+export interface BankQuestion {
+  id: string;
+  questionText: string;
+  optionA: string;
+  optionB: string;
+  optionC: string;
+  optionD: string;
+  correctOption: string;
+  explanation?: string | null;
+  marks: number;
+  examId?: string | null;
+  organizationId: string;
+  createdAt: string;
+  updatedAt: string;
+  exam?: { id: string; title: string } | null;
 }
 
 export interface Exam {
@@ -80,7 +120,10 @@ export interface QuestionResult {
   questionId: string;
   questionText: string;
   selectedOptionId: string | null;
+  selectedOptionText?: string | null;
   correctOptionId: string;
+  correctOptionText?: string;
+  explanation?: string | null;
   isCorrect: boolean;
   points: number;
 }
@@ -113,8 +156,36 @@ export interface PaginatedResponse<T> {
   totalPages: number;
 }
 
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+}
+
 export interface ApiError {
   message: string;
   statusCode: number;
   errors?: Record<string, string[]>;
 }
+
+// ── Invite ────────────────────────────────────────────────────────────────────
+
+export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: UserRole;
+  organizationId: string;
+  token: string;
+  status: InviteStatus;
+  expiresAt: string;
+  createdAt: string;
+  invitedBy?: { id: string; name: string; email: string };
+}
+
+export interface InviteTokenInfo {
+  email: string;
+  role: UserRole;
+  organizationName: string;
+}
+

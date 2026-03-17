@@ -1,29 +1,16 @@
-import api from '@/lib/api';
-import { User, PaginatedResponse } from '@/types';
+// Delegate to the shared admin API layer (all user management is under /admin/users).
+import { listUsers, updateUser, deleteUser as adminDeleteUser } from '@/api/admin.api';
+import type { User, UserRole } from '@/types';
 
-export async function getUsers(
-  page = 1,
-  pageSize = 20,
-): Promise<PaginatedResponse<User>> {
-  const { data } = await api.get<PaginatedResponse<User>>('/users', {
-    params: { page, pageSize },
-  });
-  return data;
+/** GET /admin/users – returns every user in the caller's organization. */
+export async function getUsers(): Promise<User[]> {
+  return listUsers();
 }
 
-export async function getUser(id: string): Promise<User> {
-  const { data } = await api.get<User>(`/users/${id}`);
-  return data;
+/** PATCH /admin/users/:id – updates the user's role. */
+export async function updateUserRole(id: string, role: UserRole): Promise<User> {
+  return updateUser(id, { role });
 }
 
-export async function updateUserRole(
-  id: string,
-  role: User['role'],
-): Promise<User> {
-  const { data } = await api.patch<User>(`/users/${id}/role`, { role });
-  return data;
-}
-
-export async function deleteUser(id: string): Promise<void> {
-  await api.delete(`/users/${id}`);
-}
+/** DELETE /admin/users/:id */
+export { adminDeleteUser as deleteUser };

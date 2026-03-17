@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, MoreHorizontal, Eye, Trash2, Send } from 'lucide-react';
+import { Plus, MoreHorizontal, Eye, Send, Trash2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 
-import { getExams, deleteExam, publishExam } from './exams.api';
+import { getExams, publishExam, deleteExam } from '@/api/exams.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { Exam } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -16,8 +16,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import {
   Table,
   TableBody,
@@ -89,7 +101,7 @@ export function ExamList() {
         <CardHeader>
           <CardTitle>All Exams</CardTitle>
           <CardDescription>
-            {data?.total ?? 0} exam{data?.total !== 1 ? 's' : ''} in your
+            {data?.length ?? 0} exam{data?.length !== 1 ? 's' : ''} in your
             organization
           </CardDescription>
         </CardHeader>
@@ -113,7 +125,7 @@ export function ExamList() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data?.data.map((exam) => (
+                {data?.map((exam) => (
                   <TableRow key={exam.id}>
                     <TableCell className="font-medium">{exam.title}</TableCell>
                     <TableCell>{exam.durationMinutes} min</TableCell>
@@ -138,6 +150,12 @@ export function ExamList() {
                               View
                             </Link>
                           </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <Link href={ROUTES.examEdit(exam.id)}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Edit
+                            </Link>
+                          </DropdownMenuItem>
                           {exam.status === 'DRAFT' && (
                             <DropdownMenuItem
                               onClick={() => publishMutation.mutate(exam.id)}
@@ -146,19 +164,42 @@ export function ExamList() {
                               Publish
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => deleteMutation.mutate(exam.id)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={(e) => e.preventDefault()}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete &ldquo;{exam.title}&rdquo;?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This will permanently delete the exam and all its questions. This
+                                  action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  onClick={() => deleteMutation.mutate(exam.id)}
+                                >
+                                  Delete
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}
-                {data?.data.length === 0 && (
+                {data?.length === 0 && (
                   <TableRow>
                     <TableCell
                       colSpan={6}

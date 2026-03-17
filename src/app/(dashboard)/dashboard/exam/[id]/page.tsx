@@ -3,10 +3,11 @@ import { ExamAttemptPage } from '@/features/attempts/ExamAttemptPage';
 
 export const metadata: Metadata = { title: 'Exam' };
 
-export default function AttemptPage({
+export default async function AttemptPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  return <ExamAttemptPage examId={params.id} />;
+  const { id } = await params;
+  return <ExamAttemptPage examId={id} />;
 }

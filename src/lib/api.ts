@@ -1,7 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { useAuthStore } from '@/store/auth.store';
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api',
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api',
   withCredentials: true, // send httpOnly cookies
   headers: {
     'Content-Type': 'application/json',
@@ -10,7 +11,13 @@ const api = axios.create({
 
 // ── Request interceptor ──────────────────────────────────────────────────────
 api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => config,
+  (config: InternalAxiosRequestConfig) => {
+    const token = useAuthStore.getState().token;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
   (error: AxiosError) => Promise.reject(error),
 );
 

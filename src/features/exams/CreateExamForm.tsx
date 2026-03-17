@@ -11,7 +11,7 @@ import { Upload, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 
-import { createExam, uploadExamCSV } from './exams.api';
+import { createExam, uploadExamCSV } from '@/api/exams.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -175,8 +175,7 @@ export function CreateExamForm() {
                 <CardTitle>Upload Questions</CardTitle>
                 <CardDescription>
                   Upload a CSV file with your questions. Each row should contain:
-                  question, option_a, option_b, option_c, option_d, correct_option,
-                  points
+                  question_text, option_a, option_b, option_c, option_d, correct_option, marks
                 </CardDescription>
               </CardHeader>
               <CardContent>

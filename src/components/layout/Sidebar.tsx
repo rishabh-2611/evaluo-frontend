@@ -9,12 +9,17 @@ import {
   Users,
   LogOut,
   GraduationCap,
+  Database,
+  Building2,
+  UserCheck,
+  Shield,
+  Settings,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
-import { logout } from '@/features/auth/auth.api';
+import { logout } from '@/api/auth.api';
 import { ROUTES } from '@/config/constants';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 
@@ -26,12 +31,24 @@ const studentLinks = [
 const examinerLinks = [
   { label: 'Dashboard', href: ROUTES.dashboard, icon: LayoutDashboard },
   { label: 'Exams', href: ROUTES.exams, icon: FileText },
+  { label: 'Question Bank', href: ROUTES.questionBank, icon: Database },
 ];
 
 const adminLinks = [
   { label: 'Dashboard', href: ROUTES.dashboard, icon: LayoutDashboard },
   { label: 'Exams', href: ROUTES.exams, icon: FileText },
-  { label: 'Users', href: ROUTES.users, icon: Users },
+  { label: 'Question Bank', href: ROUTES.questionBank, icon: Database },
+  { label: 'Admins', href: ROUTES.admins, icon: ShieldCheck },
+  { label: 'Examiners', href: ROUTES.examiners, icon: UserCheck },
+  { label: 'Students', href: ROUTES.students, icon: Users },
+  { label: 'Org Settings', href: ROUTES.adminOrgSettings, icon: Settings },
+];
+
+const superAdminLinks = [
+  { label: 'Dashboard', href: ROUTES.dashboard, icon: LayoutDashboard },
+  { label: 'Organizations', href: ROUTES.organizations, icon: Building2 },
+  { label: 'All Users', href: ROUTES.users, icon: Users },
+  { label: 'Roles', href: ROUTES.roles, icon: Shield },
 ];
 
 export function Sidebar() {
@@ -40,11 +57,13 @@ export function Sidebar() {
   const { user, clearUser } = useAuthStore();
 
   const navLinks =
-    user?.role === 'ADMIN'
-      ? adminLinks
-      : user?.role === 'EXAMINER'
-        ? examinerLinks
-        : studentLinks;
+    user?.role === 'SUPER_ADMIN'
+      ? superAdminLinks
+      : user?.role === 'ADMIN'
+        ? adminLinks
+        : user?.role === 'EXAMINER'
+          ? examinerLinks
+          : studentLinks;
 
   async function handleLogout() {
     try {

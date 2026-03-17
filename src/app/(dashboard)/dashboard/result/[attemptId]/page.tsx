@@ -3,10 +3,11 @@ import { ResultView } from '@/features/results/ResultView';
 
 export const metadata: Metadata = { title: 'Result' };
 
-export default function ResultPage({
+export default async function ResultPage({
   params,
 }: {
-  params: { attemptId: string };
+  params: Promise<{ attemptId: string }>;
 }) {
-  return <ResultView attemptId={params.attemptId} />;
+  const { attemptId } = await params;
+  return <ResultView attemptId={attemptId} />;
 }
