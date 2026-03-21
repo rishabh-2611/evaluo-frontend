@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { Answer } from '@/types';
+import { Answer, QuestionResponse } from '@/types';
 
 interface ExamTimerState {
   examId: string | null;
@@ -10,7 +10,7 @@ interface ExamTimerState {
   totalSeconds: number;
   isRunning: boolean;
   currentQuestionIndex: number;
-  answers: Record<string, string>; // questionId -> selectedOptionId
+  answers: Record<string, QuestionResponse>;
   startTimer: (
     examId: string,
     attemptId: string,
@@ -18,7 +18,7 @@ interface ExamTimerState {
   ) => void;
   tick: () => void;
   stopTimer: () => void;
-  setAnswer: (questionId: string, selectedOptionId: string) => void;
+  setAnswer: (questionId: string, response: QuestionResponse) => void;
   setCurrentQuestion: (index: number) => void;
   resetExam: () => void;
   getAnswerArray: () => Answer[];
@@ -55,9 +55,9 @@ export const useExamTimerStore = create<ExamTimerState>()((set, get) => ({
 
   stopTimer: () => set({ isRunning: false }),
 
-  setAnswer: (questionId, selectedOptionId) =>
+  setAnswer: (questionId, response) =>
     set((state) => ({
-      answers: { ...state.answers, [questionId]: selectedOptionId },
+      answers: { ...state.answers, [questionId]: response },
     })),
 
   setCurrentQuestion: (index) => set({ currentQuestionIndex: index }),
@@ -75,9 +75,9 @@ export const useExamTimerStore = create<ExamTimerState>()((set, get) => ({
 
   getAnswerArray: () => {
     const { answers } = get();
-    return Object.entries(answers).map(([questionId, selectedOptionId]) => ({
+    return Object.entries(answers).map(([questionId, response]) => ({
       questionId,
-      selectedOptionId,
+      ...response,
     }));
   },
 }));

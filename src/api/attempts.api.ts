@@ -7,7 +7,10 @@ export type CorrectOption = 'A' | 'B' | 'C' | 'D';
 
 export interface SaveAnswerParams {
   questionId: string;
-  selectedOption: CorrectOption;
+  selectedOption?: CorrectOption;
+  selectedOptions?: CorrectOption[];
+  selectedText?: string;
+  selectedBoolean?: boolean;
 }
 
 // ── API functions ────────────────────────────────────────────────────────────

@@ -96,21 +96,6 @@ export function RegisterForm() {
       <form onSubmit={handleSubmit((v) => mutate(v))}>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="inviteCode">Invitation code</Label>
-            <Input
-              id="inviteCode"
-              placeholder="Paste your invitation code"
-              autoComplete="off"
-              readOnly={!!codeFromUrl}
-              className={codeFromUrl ? 'bg-muted' : ''}
-              {...register('inviteCode')}
-            />
-            {errors.inviteCode && (
-              <p className="text-xs text-destructive">{errors.inviteCode.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="name">Full name</Label>
             <Input
               id="name"
@@ -154,9 +139,24 @@ export function RegisterForm() {
               </p>
             )}
           </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="inviteCode">Invitation code</Label>
+            <Input
+              id="inviteCode"
+              placeholder="Paste your invitation code"
+              autoComplete="off"
+              readOnly={!!codeFromUrl}
+              className={codeFromUrl ? 'bg-muted' : ''}
+              {...register('inviteCode')}
+            />
+            {errors.inviteCode && (
+              <p className="text-xs text-destructive">{errors.inviteCode.message}</p>
+            )}
+          </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-3">
+        <CardFooter className="flex-col gap-3 mt-5">
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? 'Creating account' : 'Create account'}
           </Button>

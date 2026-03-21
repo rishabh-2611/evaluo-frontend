@@ -1,5 +1,16 @@
 import api from '@/lib/api';
-import type { ApiResponse, Organization, OrganizationDetail, PlatformMetrics, User, Invite } from '@/types';
+import type {
+  ApiResponse,
+  Invite,
+  ListQueryParams,
+  ListResult,
+  Organization,
+  OrganizationDetail,
+  PaginatedApiResponse,
+  PlatformMetrics,
+  User,
+} from '@/types';
+import { toListQueryParams } from './list-query';
 
 // ── Request types ────────────────────────────────────────────────────────────
 
@@ -21,6 +32,8 @@ export interface UpdateOrganizationParams {
   contactNumber?: string | null;
 }
 
+export type OrganizationsListParams = ListQueryParams;
+
 // ── API functions ────────────────────────────────────────────────────────────
 
 /**
@@ -41,6 +54,15 @@ export async function getPlatformMetrics(): Promise<PlatformMetrics> {
 export async function listOrganizations(): Promise<Organization[]> {
   const { data } = await api.get<ApiResponse<Organization[]>>('/super-admin/organizations');
   return data.data;
+}
+
+export async function listOrganizationsPaginated(
+  params: OrganizationsListParams
+): Promise<ListResult<Organization>> {
+  const { data } = await api.get<PaginatedApiResponse<Organization>>('/super-admin/organizations', {
+    params: toListQueryParams(params),
+  });
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**
@@ -92,6 +114,17 @@ export async function listOrganizationUsers(organizationId: string): Promise<Use
   return data.data;
 }
 
+export async function listOrganizationUsersPaginated(
+  organizationId: string,
+  params: ListQueryParams
+): Promise<ListResult<User>> {
+  const { data } = await api.get<PaginatedApiResponse<User>>(
+    `/super-admin/organizations/${organizationId}/users`,
+    { params: toListQueryParams(params) }
+  );
+  return { data: data.data, pagination: data.pagination };
+}
+
 /**
  * GET /super-admin/users
  * Returns all users across all organizations.
@@ -100,6 +133,13 @@ export async function listOrganizationUsers(organizationId: string): Promise<Use
 export async function listAllUsers(): Promise<User[]> {
   const { data } = await api.get<ApiResponse<User[]>>('/super-admin/users');
   return data.data;
+}
+
+export async function listAllUsersPaginated(params: ListQueryParams): Promise<ListResult<User>> {
+  const { data } = await api.get<PaginatedApiResponse<User>>('/super-admin/users', {
+    params: toListQueryParams(params),
+  });
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**
@@ -137,6 +177,17 @@ export interface CreateOrgInviteParams {
 export async function listOrgInvites(orgId: string): Promise<Invite[]> {
   const { data } = await api.get<ApiResponse<Invite[]>>(`/super-admin/organizations/${orgId}/invites`);
   return data.data;
+}
+
+export async function listOrgInvitesPaginated(
+  orgId: string,
+  params: ListQueryParams
+): Promise<ListResult<Invite>> {
+  const { data } = await api.get<PaginatedApiResponse<Invite>>(
+    `/super-admin/organizations/${orgId}/invites`,
+    { params: toListQueryParams(params) }
+  );
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**

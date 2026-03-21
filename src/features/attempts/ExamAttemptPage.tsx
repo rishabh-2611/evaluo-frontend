@@ -10,12 +10,14 @@ import { getExam } from '@/api/exams.api';
 import { saveAnswer, submitExam as submitAttempt } from '@/api/attempts.api';
 import type { SaveAnswerParams, CorrectOption } from '@/api/attempts.api';
 import { useExamTimerStore } from '@/store/exam-timer.store';
+import type { Question, QuestionResponse } from '@/types';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { formatDuration } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -29,6 +31,33 @@ import { cn } from '@/lib/utils';
 
 interface ExamAttemptPageProps {
   examId: string;
+}
+
+function isQuestionAnswered(question: Question, response?: QuestionResponse) {
+  if (!response) {
+    return false;
+  }
+
+  if (question.questionType === 'MCQ') {
+    return !!response.selectedOptionId;
+  }
+
+  if (question.questionType === 'MSQ') {
+    return !!response.selectedOptionIds?.length;
+  }
+
+  if (question.questionType === 'TRUE_FALSE') {
+    return response.selectedBoolean !== undefined;
+  }
+
+  return !!response.selectedText?.trim();
+}
+
+function toCorrectOption(optionId: string): CorrectOption | null {
+  if (optionId === 'A' || optionId === 'B' || optionId === 'C' || optionId === 'D') {
+    return optionId;
+  }
+  return null;
 }
 
 export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
@@ -94,16 +123,63 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
     return () => clearInterval(timerRef.current!);
   }, [isRunning, tick, handleAutoSubmit]);
 
-  function handleSelectOption(questionId: string, optionId: string) {
-    setAnswer(questionId, optionId); // store for UI highlighting
-    // Derive the letter (A/B/C/D) from the option's position in the array
-    const optionLetters: CorrectOption[] = ['A', 'B', 'C', 'D'];
-    const question = exam?.questions.find((q) => q.id === questionId);
-    const optionIndex = question?.options.findIndex((o) => o.id === optionId) ?? -1;
-    const selectedOption = optionLetters[optionIndex];
-    if (selectedOption) {
-      saveAnswerMutation.mutate({ questionId, selectedOption });
+  function saveResponse(params: SaveAnswerParams) {
+    saveAnswerMutation.mutate(params);
+  }
+
+  function handleSelectOption(question: Question, optionId: string) {
+    const questionId = question.id;
+
+    if (question.questionType === 'MCQ') {
+      const selectedOption = toCorrectOption(optionId);
+      if (!selectedOption) {
+        return;
+      }
+
+      setAnswer(questionId, { selectedOptionId: optionId });
+      saveResponse({ questionId, selectedOption });
+      return;
     }
+
+    if (question.questionType === 'TRUE_FALSE') {
+      const selectedBoolean = optionId === 'A';
+      setAnswer(questionId, { selectedOptionId: optionId, selectedBoolean });
+      saveResponse({ questionId, selectedBoolean });
+      return;
+    }
+
+    if (question.questionType === 'MSQ') {
+      const selectedOption = toCorrectOption(optionId);
+      if (!selectedOption) {
+        return;
+      }
+
+      const currentSelection = answers[questionId]?.selectedOptionIds ?? [];
+      const nextSelection = currentSelection.includes(optionId)
+        ? currentSelection.filter((id) => id !== optionId)
+        : [...currentSelection, optionId];
+
+      const selectedOptions = nextSelection
+        .map((id) => toCorrectOption(id))
+        .filter((value): value is CorrectOption => value !== null);
+
+      setAnswer(questionId, { selectedOptionIds: nextSelection });
+      if (selectedOptions.length > 0) {
+        saveResponse({ questionId, selectedOptions });
+      }
+    }
+  }
+
+  function handleNatInput(questionId: string, selectedText: string) {
+    setAnswer(questionId, { selectedText });
+  }
+
+  function persistNatAnswer(questionId: string) {
+    const selectedText = answers[questionId]?.selectedText?.trim();
+    if (!selectedText) {
+      return;
+    }
+    saveResponse({ questionId, selectedText });
   }
 
   if (isLoading || !exam) {
@@ -122,7 +198,7 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
 
   const questions = exam.questions;
   const currentQuestion = questions[currentQuestionIndex];
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = questions.filter((q) => isQuestionAnswered(q, answers[q.id])).length;
   const progressPercent = totalSeconds
     ? ((totalSeconds - remainingSeconds) / totalSeconds) * 100
     : 0;
@@ -173,8 +249,8 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
             Questions
           </p>
           <div className="grid grid-cols-5 gap-1.5">
-            {questions.map((q, i) => {
-              const answered = !!answers[q.id];
+              {questions.map((q, i) => {
+              const answered = isQuestionAnswered(q, answers[q.id]);
               const isCurrent = i === currentQuestionIndex;
               return (
                 <button
@@ -210,25 +286,54 @@ export function ExamAttemptPage({ examId }: ExamAttemptPageProps) {
             </p>
 
             <div className="space-y-3">
-              {currentQuestion.options.map((option) => {
-                const isSelected = answers[currentQuestion.id] === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    onClick={() =>
-                      handleSelectOption(currentQuestion.id, option.id)
-                    }
-                    className={cn(
-                      'w-full rounded-xl border-2 px-5 py-4 text-left text-sm font-medium transition-all',
-                      isSelected
-                        ? 'border-primary bg-primary/10 text-primary dark:bg-primary/20'
-                        : 'border-border hover:border-primary/50 hover:bg-muted',
-                    )}
-                  >
-                    {option.text}
-                  </button>
-                );
-              })}
+              {currentQuestion.questionType === 'NAT' ? (
+                <div className="space-y-2 rounded-xl border p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Enter a numeric answer (NAT)
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Type your answer"
+                      value={answers[currentQuestion.id]?.selectedText ?? ''}
+                      onChange={(e) =>
+                        handleNatInput(currentQuestion.id, e.target.value)
+                      }
+                      onBlur={() => persistNatAnswer(currentQuestion.id)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => persistNatAnswer(currentQuestion.id)}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                currentQuestion.options.map((option) => {
+                  const selected = answers[currentQuestion.id];
+                  const isSelected =
+                    currentQuestion.questionType === 'MSQ'
+                      ? (selected?.selectedOptionIds ?? []).includes(option.id)
+                      : selected?.selectedOptionId === option.id;
+
+                  return (
+                    <button
+                      key={option.id}
+                      onClick={() => handleSelectOption(currentQuestion, option.id)}
+                      className={cn(
+                        'w-full rounded-xl border-2 px-5 py-4 text-left text-sm font-medium transition-all',
+                        isSelected
+                          ? 'border-primary bg-primary/10 text-primary dark:bg-primary/20'
+                          : 'border-border hover:border-primary/50 hover:bg-muted',
+                      )}
+                    >
+                      <span className="mr-2 font-semibold">{option.id}.</span>
+                      {option.text}
+                    </button>
+                  );
+                })
+              )}
             </div>
 
             {/* Navigation */}

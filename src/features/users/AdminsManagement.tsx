@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Shield } from 'lucide-react';
 
-import { listUsers as getUsers } from '@/api/admin.api';
+import { listUsersPaginated } from '@/api/admin.api';
 import { QUERY_KEYS } from '@/config/constants';
 import { User } from '@/types';
 import { Badge } from '@/components/ui/badge';
@@ -18,20 +18,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { PaginationControls } from '@/components/ui/pagination';
 import { getInitials } from '@/lib/utils';
 
-const PAGE_SIZE = 10;
-
 export function AdminsManagement() {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const { data: users, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.users, 'ADMIN'],
-    queryFn: async () => {
-      const all = await getUsers();
-      return all.filter((u: User) => u.role === 'ADMIN');
-    },
+  const { data, isLoading } = useQuery({
+    queryKey: [QUERY_KEYS.users, 'ADMIN', page, pageSize],
+    queryFn: () =>
+      listUsersPaginated({
+        page,
+        page_size: pageSize,
+        sort: '-createdAt',
+        filter: { role: 'ADMIN' },
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
-  const paginated = users?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? [];
+  const users = data?.data ?? [];
+  const total = data?.pagination.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -47,7 +51,7 @@ export function AdminsManagement() {
             Organization Admins
           </CardTitle>
           <CardDescription>
-            {users?.length ?? 0} admin{users?.length !== 1 ? 's' : ''}
+            {total} admin{total !== 1 ? 's' : ''}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -67,7 +71,7 @@ export function AdminsManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginated.map((user: User) => (
+                  {users.map((user: User) => (
                     <TableRow key={user.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -87,7 +91,7 @@ export function AdminsManagement() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {(users?.length ?? 0) === 0 && (
+                  {total === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground">
                         No admins found
@@ -98,9 +102,13 @@ export function AdminsManagement() {
               </Table>
               <PaginationControls
                 page={page}
-                pageSize={PAGE_SIZE}
-                total={users?.length ?? 0}
+                pageSize={pageSize}
+                total={total}
                 onPageChange={setPage}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
               />
             </>
           )}

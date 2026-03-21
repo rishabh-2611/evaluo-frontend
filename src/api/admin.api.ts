@@ -1,5 +1,6 @@
 import api from '@/lib/api';
-import type { ApiResponse, User, UserRole } from '@/types';
+import type { ApiResponse, ListQueryParams, ListResult, PaginatedApiResponse, User, UserRole } from '@/types';
+import { toListQueryParams } from './list-query';
 
 // ── Request types ────────────────────────────────────────────────────────────
 
@@ -7,6 +8,8 @@ export interface UpdateUserParams {
   name?: string;
   role?: UserRole;
 }
+
+export type ListUsersParams = ListQueryParams;
 
 // ── API functions ────────────────────────────────────────────────────────────
 
@@ -18,6 +21,13 @@ export interface UpdateUserParams {
 export async function listUsers(): Promise<User[]> {
   const { data } = await api.get<ApiResponse<User[]>>('/admin/users');
   return data.data;
+}
+
+export async function listUsersPaginated(params: ListUsersParams): Promise<ListResult<User>> {
+  const { data } = await api.get<PaginatedApiResponse<User>>('/admin/users', {
+    params: toListQueryParams(params),
+  });
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**

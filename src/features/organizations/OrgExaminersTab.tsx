@@ -6,7 +6,12 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Trash2, UserPlus, Mail, Clock, X } from 'lucide-react';
 
-import { listOrganizationUsers, listOrgInvites, createOrgInvite, revokeOrgInvite } from '@/api/organizations.api';
+import {
+  listOrganizationUsersPaginated,
+  listOrgInvitesPaginated,
+  createOrgInvite,
+  revokeOrgInvite,
+} from '@/api/organizations.api';
 import { QUERY_KEYS } from '@/config/constants';
 import { User, Invite } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -41,29 +46,37 @@ function InviteStatusBadge({ status }: { status: Invite['status'] }) {
   return <Badge variant={variants[status]}>{status}</Badge>;
 }
 
-const PAGE_SIZE = 10;
-
 export function OrgExaminersTab({ orgId }: { orgId: string }) {
   const queryClient = useQueryClient();
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [usersPage, setUsersPage] = useState(1);
   const [invitesPage, setInvitesPage] = useState(1);
+  const [usersPageSize, setUsersPageSize] = useState(10);
+  const [invitesPageSize, setInvitesPageSize] = useState(10);
 
-  const { data: allUsers, isLoading: usersLoading } = useQuery({
-    queryKey: [QUERY_KEYS.organizationUsers, orgId, 'EXAMINER'],
-    queryFn: async () => {
-      const all = await listOrganizationUsers(orgId);
-      return all.filter((u: User) => u.role === 'EXAMINER');
-    },
+  const { data: usersResult, isLoading: usersLoading } = useQuery({
+    queryKey: [QUERY_KEYS.organizationUsers, orgId, 'EXAMINER', usersPage, usersPageSize],
+    queryFn: () =>
+      listOrganizationUsersPaginated(orgId, {
+        page: usersPage,
+        page_size: usersPageSize,
+        sort: '-createdAt',
+        filter: { role: 'EXAMINER' },
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
-  const { data: allInvites, isLoading: invitesLoading } = useQuery({
-    queryKey: [QUERY_KEYS.orgInvites, orgId, 'EXAMINER'],
-    queryFn: async () => {
-      const all = await listOrgInvites(orgId);
-      return all.filter((i: Invite) => i.role === 'EXAMINER');
-    },
+  const { data: invitesResult, isLoading: invitesLoading } = useQuery({
+    queryKey: [QUERY_KEYS.orgInvites, orgId, 'EXAMINER', invitesPage, invitesPageSize],
+    queryFn: () =>
+      listOrgInvitesPaginated(orgId, {
+        page: invitesPage,
+        page_size: invitesPageSize,
+        sort: '-createdAt',
+        filter: { role: 'EXAMINER' },
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
   const inviteMutation = useMutation({
@@ -97,10 +110,10 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
     onError: () => toast.error('User deletion is not available from this view'),
   });
 
-  const users = allUsers ?? [];
-  const invites = allInvites ?? [];
-  const paginatedUsers = users.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE);
-  const paginatedInvites = invites.slice((invitesPage - 1) * PAGE_SIZE, invitesPage * PAGE_SIZE);
+  const users = usersResult?.data ?? [];
+  const invites = invitesResult?.data ?? [];
+  const usersTotal = usersResult?.pagination.total ?? 0;
+  const invitesTotal = invitesResult?.pagination.total ?? 0;
   const pendingCount = invites.filter((i) => i.status === 'PENDING').length;
 
   return (
@@ -152,7 +165,7 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Active Examiners</CardTitle>
-          <CardDescription>{users.length} examiner{users.length !== 1 ? 's' : ''}</CardDescription>
+          <CardDescription>{usersTotal} examiner{usersTotal !== 1 ? 's' : ''}</CardDescription>
         </CardHeader>
         <CardContent>
           {usersLoading ? (
@@ -167,11 +180,11 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
                     <TableHead>Examiner</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Joined</TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="w-10 sticky right-0 bg-background z-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginatedUsers.map((user: User) => (
+                  {users.map((user: User) => (
                     <TableRow key={user.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -186,7 +199,7 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
                       <TableCell className="text-muted-foreground">
                         {format(new Date(user.createdAt), 'MMM d, yyyy')}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="sticky right-0 bg-background">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive">
@@ -214,7 +227,7 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {users.length === 0 && (
+                  {usersTotal === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground">
                         No examiners yet. Invite one to get started.
@@ -225,9 +238,13 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
               </Table>
               <PaginationControls
                 page={usersPage}
-                pageSize={PAGE_SIZE}
-                total={users.length}
+                pageSize={usersPageSize}
+                total={usersTotal}
                 onPageChange={setUsersPage}
+                onPageSizeChange={(nextSize) => {
+                  setUsersPageSize(nextSize);
+                  setUsersPage(1);
+                }}
               />
             </>
           )}
@@ -256,18 +273,18 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
                     <TableHead>Email</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Expires</TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="w-10 sticky right-0 bg-background z-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginatedInvites.map((invite: Invite) => (
+                  {invites.map((invite: Invite) => (
                     <TableRow key={invite.id}>
                       <TableCell className="font-medium">{invite.email}</TableCell>
                       <TableCell><InviteStatusBadge status={invite.status} /></TableCell>
                       <TableCell className="text-muted-foreground">
                         {format(new Date(invite.expiresAt), 'MMM d, yyyy')}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="sticky right-0 bg-background">
                         {invite.status === 'PENDING' && (
                           <Button
                             variant="ghost"
@@ -281,7 +298,7 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {invites.length === 0 && (
+                  {invitesTotal === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground">
                         No invitations yet
@@ -292,9 +309,13 @@ export function OrgExaminersTab({ orgId }: { orgId: string }) {
               </Table>
               <PaginationControls
                 page={invitesPage}
-                pageSize={PAGE_SIZE}
-                total={invites.length}
+                pageSize={invitesPageSize}
+                total={invitesTotal}
                 onPageChange={setInvitesPage}
+                onPageSizeChange={(nextSize) => {
+                  setInvitesPageSize(nextSize);
+                  setInvitesPage(1);
+                }}
               />
             </>
           )}

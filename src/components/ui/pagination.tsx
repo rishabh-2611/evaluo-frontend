@@ -1,13 +1,23 @@
 'use client';
 
+import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface PaginationControlsProps {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  pageSizeOptions?: number[];
 }
 
 export function PaginationControls({
@@ -15,18 +25,48 @@ export function PaginationControls({
   pageSize,
   total,
   onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [10, 20, 50],
 }: PaginationControlsProps) {
-  const totalPages = Math.ceil(total / pageSize);
-  if (totalPages <= 1) return null;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) return null;
+
+  useEffect(() => {
+    if (page > totalPages) {
+      onPageChange(totalPages);
+    }
+  }, [page, totalPages, onPageChange]);
 
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex items-center justify-between px-2 py-3">
-      <p className="text-sm text-muted-foreground">
-        Showing {start}–{end} of {total}
-      </p>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-3">
+      <div className="flex items-center gap-3">
+        <p className="text-sm text-muted-foreground">
+          Showing {start}–{end} of {total}
+        </p>
+        {onPageSizeChange ? (
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Rows:</span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(value) => onPageSizeChange(Number(value))}
+            >
+              <SelectTrigger className="h-8 w-20">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {pageSizeOptions.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </div>
       <div className="flex items-center gap-1">
         <Button
           variant="outline"

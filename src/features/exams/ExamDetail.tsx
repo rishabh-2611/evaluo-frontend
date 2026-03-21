@@ -38,9 +38,57 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/utils';
+import { PaginationControls } from '@/components/ui/pagination';
 
 interface ExamDetailProps {
   examId: string;
+}
+
+function formatSelectedAnswer(qr: QuestionResult) {
+  if (qr.questionType === 'NAT') {
+    return qr.selectedText ? `NAT: ${qr.selectedText}` : 'Skipped';
+  }
+
+  if (qr.questionType === 'TRUE_FALSE') {
+    if (qr.selectedBoolean === undefined || qr.selectedBoolean === null) {
+      return 'Skipped';
+    }
+    return qr.selectedBoolean ? 'True' : 'False';
+  }
+
+  if (qr.questionType === 'MSQ') {
+    if (!qr.selectedOptionIds?.length) {
+      return 'Skipped';
+    }
+    return qr.selectedOptionIds.join(', ');
+  }
+
+  if (!qr.selectedOptionId) {
+    return 'Skipped';
+  }
+  return `(${qr.selectedOptionId}) ${qr.selectedOptionText ?? ''}`.trim();
+}
+
+function formatCorrectAnswer(qr: QuestionResult) {
+  if (qr.questionType === 'NAT') {
+    return qr.correctText ? `NAT: ${qr.correctText}` : '-';
+  }
+
+  if (qr.questionType === 'TRUE_FALSE') {
+    if (qr.correctBoolean === undefined || qr.correctBoolean === null) {
+      return '-';
+    }
+    return qr.correctBoolean ? 'True' : 'False';
+  }
+
+  if (qr.questionType === 'MSQ') {
+    return qr.correctOptionIds?.join(', ') || '-';
+  }
+
+  if (!qr.correctOptionId) {
+    return '-';
+  }
+  return `(${qr.correctOptionId}) ${qr.correctOptionText ?? ''}`.trim();
 }
 
 // ── Expandable attempt row ───────────────────────────────────────────────────
@@ -101,13 +149,19 @@ function AttemptRow({ result }: { result: Result }) {
 }
 
 function QuestionAnswerRow({ index, qr }: { index: number; qr: QuestionResult & { selectedOptionText?: string | null; correctOptionText?: string } }) {
-  const Icon = qr.selectedOptionId == null
+  const wasSkipped =
+    (qr.questionType === 'MCQ' && qr.selectedOptionId == null) ||
+    (qr.questionType === 'MSQ' && (!qr.selectedOptionIds || qr.selectedOptionIds.length === 0)) ||
+    (qr.questionType === 'NAT' && !qr.selectedText) ||
+    (qr.questionType === 'TRUE_FALSE' && qr.selectedBoolean === null);
+
+  const Icon = wasSkipped
     ? MinusCircle
     : qr.isCorrect
       ? CheckCircle2
       : XCircle;
 
-  const iconClass = qr.selectedOptionId == null
+  const iconClass = wasSkipped
     ? 'text-muted-foreground'
     : qr.isCorrect
       ? 'text-green-600'
@@ -124,16 +178,14 @@ function QuestionAnswerRow({ index, qr }: { index: number; qr: QuestionResult & 
           <span>
             Selected:{' '}
             <span className={qr.isCorrect ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
-              {qr.selectedOptionId
-                ? `(${qr.selectedOptionId}) ${'selectedOptionText' in qr && qr.selectedOptionText ? qr.selectedOptionText : ''}`
-                : 'Skipped'}
+              {formatSelectedAnswer(qr)}
             </span>
           </span>
-          {!qr.isCorrect && qr.selectedOptionId && (
+          {!qr.isCorrect && !wasSkipped && (
             <span>
               Correct:{' '}
               <span className="text-green-600 font-medium">
-                ({qr.correctOptionId}) ${'correctOptionText' in qr && qr.correctOptionText ? qr.correctOptionText : ''}
+                {formatCorrectAnswer(qr)}
               </span>
             </span>
           )}
@@ -147,6 +199,8 @@ function QuestionAnswerRow({ index, qr }: { index: number; qr: QuestionResult & 
 
 export function ExamDetail({ examId }: ExamDetailProps) {
   const queryClient = useQueryClient();
+  const [attemptsPage, setAttemptsPage] = useState(1);
+  const [attemptsPageSize, setAttemptsPageSize] = useState(10);
 
   const { data: exam, isLoading } = useQuery({
     queryKey: [QUERY_KEYS.exam, examId],
@@ -181,6 +235,11 @@ export function ExamDetail({ examId }: ExamDetailProps) {
         };
       })
     : [];
+
+  const paginatedResults = (results ?? []).slice(
+    (attemptsPage - 1) * attemptsPageSize,
+    attemptsPage * attemptsPageSize
+  );
 
   if (isLoading) {
     return (
@@ -282,20 +341,33 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                       <p className="font-medium">
                         {i + 1}. {q.text}
                       </p>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        {q.options.map((o) => (
-                          <div
-                            key={o.id}
-                            className={`rounded-md px-3 py-1.5 text-sm ${
-                              o.id === q.correctOptionId
-                                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                : 'bg-muted text-muted-foreground'
-                            }`}
-                          >
-                            <span className="font-medium">{o.id}.</span> {o.text}
-                          </div>
-                        ))}
-                      </div>
+                      {q.questionType === 'NAT' ? (
+                        <div className="mt-2 text-sm text-muted-foreground">
+                          NAT question
+                        </div>
+                      ) : (
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          {q.options.map((o) => {
+                            const isCorrect =
+                              q.questionType === 'MSQ'
+                                ? (q.correctOptionIds ?? []).includes(o.id)
+                                : o.id === q.correctOptionId;
+
+                            return (
+                              <div
+                                key={o.id}
+                                className={`rounded-md px-3 py-1.5 text-sm ${
+                                  isCorrect
+                                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                                    : 'bg-muted text-muted-foreground'
+                                }`}
+                              >
+                                <span className="font-medium">{o.id}.</span> {o.text}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                       {q.explanation && (
                         <p className="mt-2 text-xs text-muted-foreground italic border-t pt-2">
                           <span className="font-medium not-italic">Explanation:</span>{' '}
@@ -320,7 +392,7 @@ export function ExamDetail({ examId }: ExamDetailProps) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table className="min-w-[860px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-6" />
@@ -333,7 +405,7 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {results?.map((r) => (
+                  {paginatedResults.map((r) => (
                     <AttemptRow key={r.id} result={r} />
                   ))}
                   {!results?.length && (
@@ -348,6 +420,16 @@ export function ExamDetail({ examId }: ExamDetailProps) {
                   )}
                 </TableBody>
               </Table>
+              <PaginationControls
+                page={attemptsPage}
+                pageSize={attemptsPageSize}
+                total={results?.length ?? 0}
+                onPageChange={setAttemptsPage}
+                onPageSizeChange={(nextSize) => {
+                  setAttemptsPageSize(nextSize);
+                  setAttemptsPage(1);
+                }}
+              />
             </CardContent>
           </Card>
         </TabsContent>

@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, MoreHorizontal, Eye, Send, Trash2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 
-import { getExams, publishExam, deleteExam } from '@/api/exams.api';
+import { getExamsPaginated, publishExam, deleteExam } from '@/api/exams.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
 import { Exam } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { PaginationControls } from '@/components/ui/pagination';
 
 function StatusBadge({ status }: { status: Exam['status'] }) {
   const variants = {
@@ -57,9 +59,12 @@ function StatusBadge({ status }: { status: Exam['status'] }) {
 
 export function ExamList() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.exams],
-    queryFn: () => getExams(),
+    queryKey: [QUERY_KEYS.exams, page, pageSize],
+    queryFn: () => getExamsPaginated({ page, page_size: pageSize, sort: '-createdAt' }),
+    placeholderData: (previousData) => previousData,
   });
 
   const publishMutation = useMutation({
@@ -79,6 +84,9 @@ export function ExamList() {
     },
     onError: () => toast.error('Failed to delete exam'),
   });
+
+  const exams = data?.data ?? [];
+  const total = data?.pagination.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -101,7 +109,7 @@ export function ExamList() {
         <CardHeader>
           <CardTitle>All Exams</CardTitle>
           <CardDescription>
-            {data?.length ?? 0} exam{data?.length !== 1 ? 's' : ''} in your
+            {total} exam{total !== 1 ? 's' : ''} in your
             organization
           </CardDescription>
         </CardHeader>
@@ -113,7 +121,8 @@ export function ExamList() {
               ))}
             </div>
           ) : (
-            <Table>
+            <>
+            <Table className="min-w-[760px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
@@ -121,13 +130,13 @@ export function ExamList() {
                   <TableHead>Questions</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Created</TableHead>
-                  <TableHead className="w-10" />
+                  <TableHead className="w-10 sticky right-0 bg-background z-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data?.map((exam) => (
+                {exams.map((exam) => (
                   <TableRow key={exam.id}>
-                    <TableCell className="font-medium">{exam.title}</TableCell>
+                    <TableCell className="font-medium max-w-[260px] truncate" title={exam.title}>{exam.title}</TableCell>
                     <TableCell>{exam.durationMinutes} min</TableCell>
                     <TableCell>{exam.totalQuestions}</TableCell>
                     <TableCell>
@@ -136,7 +145,7 @@ export function ExamList() {
                     <TableCell className="text-muted-foreground">
                       {format(new Date(exam.createdAt), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="sticky right-0 bg-background">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
@@ -199,7 +208,7 @@ export function ExamList() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {data?.length === 0 && (
+                {total === 0 && (
                   <TableRow>
                     <TableCell
                       colSpan={6}
@@ -211,6 +220,17 @@ export function ExamList() {
                 )}
               </TableBody>
             </Table>
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+            </>
           )}
         </CardContent>
       </Card>

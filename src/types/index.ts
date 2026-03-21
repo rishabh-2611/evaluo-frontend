@@ -42,6 +42,7 @@ export interface PlatformMetrics {
 // ── Exam ────────────────────────────────────────────────────────────────────
 
 export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type QuestionType = 'MCQ' | 'NAT' | 'TRUE_FALSE' | 'MSQ';
 
 export interface Option {
   id: string;
@@ -50,9 +51,13 @@ export interface Option {
 
 export interface Question {
   id: string;
+  questionType: QuestionType;
   text: string;
   options: Option[];
-  correctOptionId: string;
+  correctOptionId?: string | null;
+  correctOptionIds?: string[];
+  correctText?: string | null;
+  correctBoolean?: boolean | null;
   explanation?: string | null;
   points: number;
   order: number;
@@ -61,12 +66,16 @@ export interface Question {
 // Question as stored in the bank (raw DB shape)
 export interface BankQuestion {
   id: string;
+  questionType: QuestionType;
   questionText: string;
-  optionA: string;
-  optionB: string;
-  optionC: string;
-  optionD: string;
-  correctOption: string;
+  optionA?: string | null;
+  optionB?: string | null;
+  optionC?: string | null;
+  optionD?: string | null;
+  correctOption?: string | null;
+  correctOptions?: string[];
+  natAnswer?: string | null;
+  correctBoolean?: boolean | null;
   explanation?: string | null;
   marks: number;
   examId?: string | null;
@@ -97,11 +106,21 @@ export interface ExamDetail extends Exam {
 
 // ── Attempt ─────────────────────────────────────────────────────────────────
 
-export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'TIMED_OUT';
+export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'TIMED_OUT';
 
 export interface Answer {
   questionId: string;
-  selectedOptionId: string;
+  selectedOptionId?: string | null;
+  selectedOptionIds?: string[];
+  selectedText?: string | null;
+  selectedBoolean?: boolean | null;
+}
+
+export interface QuestionResponse {
+  selectedOptionId?: string;
+  selectedOptionIds?: string[];
+  selectedText?: string;
+  selectedBoolean?: boolean;
 }
 
 export interface Attempt {
@@ -118,11 +137,20 @@ export interface Attempt {
 
 export interface QuestionResult {
   questionId: string;
+  questionType: QuestionType;
   questionText: string;
   selectedOptionId: string | null;
+  selectedOptionIds?: string[];
+  selectedText?: string | null;
+  selectedBoolean?: boolean | null;
   selectedOptionText?: string | null;
-  correctOptionId: string;
+  selectedOptionTexts?: string[];
+  correctOptionId: string | null;
+  correctOptionIds?: string[];
+  correctText?: string | null;
+  correctBoolean?: boolean | null;
   correctOptionText?: string;
+  correctOptionTexts?: string[];
   explanation?: string | null;
   isCorrect: boolean;
   points: number;
@@ -159,6 +187,35 @@ export interface PaginatedResponse<T> {
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
+}
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface PaginatedApiResponse<T> {
+  success: boolean;
+  data: T[];
+  pagination: PaginationMeta;
+}
+
+export interface ListQueryParams {
+  page?: number;
+  page_size?: number;
+  limit?: number;
+  offset?: number;
+  search?: string;
+  sort?: string;
+  fields?: string;
+  include?: string;
+  filter?: Record<string, string | number | boolean>;
+}
+
+export interface ListResult<T> {
+  data: T[];
+  pagination: PaginationMeta;
 }
 
 export interface ApiError {

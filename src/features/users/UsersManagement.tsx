@@ -6,8 +6,8 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Trash2, Shield, Search } from 'lucide-react';
 
-import { listUsers as getUsers, deleteUser, updateUser } from '@/api/admin.api';
-import { listAllUsers } from '@/api/organizations.api';
+import { listUsersPaginated, deleteUser, updateUser } from '@/api/admin.api';
+import { listAllUsersPaginated } from '@/api/organizations.api';
 import { QUERY_KEYS } from '@/config/constants';
 import { User, UserRole } from '@/types';
 import { useAuthStore } from '@/store/auth.store';
@@ -52,8 +52,6 @@ import {
 import { getInitials } from '@/lib/utils';
 import { PaginationControls } from '@/components/ui/pagination';
 
-const PAGE_SIZE = 20;
-
 function RoleBadge({ role }: { role: UserRole }) {
   const variants: Record<UserRole, 'default' | 'secondary' | 'outline' | 'destructive'> = {
     SUPER_ADMIN: 'destructive',
@@ -72,10 +70,21 @@ export function UsersManagement() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.users],
-    queryFn: isSuperAdmin ? listAllUsers : getUsers,
+    queryKey: [QUERY_KEYS.users, isSuperAdmin, page, pageSize, search, roleFilter],
+    queryFn: () => {
+      const params = {
+        page,
+        page_size: pageSize,
+        sort: '-createdAt',
+        search: search || undefined,
+        filter: roleFilter === 'ALL' ? undefined : { role: roleFilter },
+      };
+      return isSuperAdmin ? listAllUsersPaginated(params) : listUsersPaginated(params);
+    },
+    placeholderData: (previousData) => previousData,
   });
 
   const roleMutation = useMutation({
@@ -97,15 +106,8 @@ export function UsersManagement() {
     onError: () => toast.error('Failed to remove user'),
   });
 
-  const filtered = (data ?? []).filter((u: User) => {
-    const matchesSearch =
-      search === '' ||
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const users = data?.data ?? [];
+  const total = data?.pagination.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -150,7 +152,7 @@ export function UsersManagement() {
             {isSuperAdmin ? 'All Members' : 'Organization Members'}
           </CardTitle>
           <CardDescription>
-            {filtered.length} user{filtered.length !== 1 ? 's' : ''}{' '}
+            {total} user{total !== 1 ? 's' : ''}{' '}
             {isSuperAdmin ? 'across all organizations' : 'in your organization'}
           </CardDescription>
         </CardHeader>
@@ -163,7 +165,7 @@ export function UsersManagement() {
             </div>
           ) : (
             <>
-              <Table>
+              <Table className="min-w-[900px]">
                 <TableHeader>
                 <TableRow>
                   <TableHead>User</TableHead>
@@ -171,11 +173,11 @@ export function UsersManagement() {
                   <TableHead>Role</TableHead>
                   {isSuperAdmin && <TableHead>Organization</TableHead>}
                   <TableHead>Joined</TableHead>
-                  {!isSuperAdmin && <TableHead className="w-10" />}
+                  {!isSuperAdmin && <TableHead className="w-10 sticky right-0 bg-background z-10" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginated.map((user: User) => (
+                {users.map((user: User) => (
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -188,7 +190,7 @@ export function UsersManagement() {
                         <span className="font-medium">{user.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-muted-foreground max-w-[220px] truncate" title={user.email}>
                       {user.email}
                     </TableCell>
                     <TableCell>
@@ -224,7 +226,7 @@ export function UsersManagement() {
                       {format(new Date(user.createdAt), 'MMM d, yyyy')}
                     </TableCell>
                     {!isSuperAdmin && (
-                      <TableCell>
+                      <TableCell className="sticky right-0 bg-background">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
@@ -259,7 +261,7 @@ export function UsersManagement() {
                     )}
                   </TableRow>
                 ))}
-                {filtered.length === 0 && (
+                {total === 0 && (
                   <TableRow>
                     <TableCell
                       colSpan={isSuperAdmin ? 5 : 5}
@@ -273,9 +275,13 @@ export function UsersManagement() {
             </Table>
             <PaginationControls
               page={page}
-              pageSize={PAGE_SIZE}
-              total={filtered.length}
+              pageSize={pageSize}
+              total={total}
               onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
             />
             </>
           )}

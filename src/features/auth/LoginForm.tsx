@@ -99,7 +99,7 @@ export function LoginForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-3">
+        <CardFooter className="flex-col gap-3 mt-5">
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? 'Signing in…' : 'Sign in'}
           </Button>

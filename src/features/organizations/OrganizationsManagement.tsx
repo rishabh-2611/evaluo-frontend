@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { Trash2, Plus, Building2, Users, FileText, Pencil } from 'lucide-react';
 
 import {
-  listOrganizations,
+  listOrganizationsPaginated,
   createOrganization,
   updateOrganization,
   deleteOrganization,
@@ -55,6 +55,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
+import { PaginationControls } from '@/components/ui/pagination';
 
 function OrgFormDialog({
   org,
@@ -117,10 +118,13 @@ function OrgFormDialog({
 
 export function OrganizationsManagement() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const { data, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.organizations],
-    queryFn: listOrganizations,
+    queryKey: [QUERY_KEYS.organizations, page, pageSize],
+    queryFn: () => listOrganizationsPaginated({ page, page_size: pageSize, sort: '-createdAt' }),
+    placeholderData: (previousData) => previousData,
   });
 
   const createMutation = useMutation({
@@ -151,6 +155,9 @@ export function OrganizationsManagement() {
     onError: () => toast.error('Failed to delete organization'),
   });
 
+  const organizations = data?.data ?? [];
+  const total = data?.pagination.total ?? 0;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -179,7 +186,7 @@ export function OrganizationsManagement() {
             All Organizations
           </CardTitle>
           <CardDescription>
-            {data?.length ?? 0} organization{data?.length !== 1 ? 's' : ''} registered
+            {total} organization{total !== 1 ? 's' : ''} registered
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -190,18 +197,19 @@ export function OrganizationsManagement() {
               ))}
             </div>
           ) : (
-            <Table>
+            <>
+            <Table className="min-w-[860px]">
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Users</TableHead>
                   <TableHead>Exams</TableHead>
                   <TableHead>Created</TableHead>
-                  <TableHead className="w-20" />
+                  <TableHead className="w-20 sticky right-0 bg-background z-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data?.map((org: Organization) => (
+                {organizations.map((org: Organization) => (
                   <TableRow key={org.id}>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -227,7 +235,7 @@ export function OrganizationsManagement() {
                     <TableCell className="text-muted-foreground text-sm">
                       {format(new Date(org.createdAt), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="sticky right-0 bg-background">
                       <div className="flex items-center gap-1">
                         <OrgFormDialog
                           org={org}
@@ -279,7 +287,7 @@ export function OrganizationsManagement() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {data?.length === 0 && (
+                {total === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                       No organizations yet. Create one to get started.
@@ -288,6 +296,17 @@ export function OrganizationsManagement() {
                 )}
               </TableBody>
             </Table>
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+            </>
           )}
         </CardContent>
       </Card>

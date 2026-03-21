@@ -53,11 +53,12 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import {
-  listOrganizations,
+  listOrganizationsPaginated,
   createOrganization,
   deleteOrganization,
 } from '@/api/organizations.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
+import { PaginationControls } from '@/components/ui/pagination';
 
 export function OrganizationsList() {
   const router = useRouter();
@@ -65,10 +66,19 @@ export function OrganizationsList() {
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const { data: orgs, isLoading } = useQuery({
-    queryKey: [QUERY_KEYS.organizations],
-    queryFn: listOrganizations,
+  const { data, isLoading } = useQuery({
+    queryKey: [QUERY_KEYS.organizations, page, pageSize, search],
+    queryFn: () =>
+      listOrganizationsPaginated({
+        page,
+        page_size: pageSize,
+        search: search || undefined,
+        sort: '-createdAt',
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
   const createMutation = useMutation({
@@ -95,9 +105,8 @@ export function OrganizationsList() {
     onError: () => toast.error('Failed to delete organization'),
   });
 
-  const filtered = orgs?.filter((o) =>
-    o.name.toLowerCase().includes(search.toLowerCase()),
-  ) ?? [];
+  const orgs = data?.data ?? [];
+  const total = data?.pagination.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -171,7 +180,7 @@ export function OrganizationsList() {
       {/* Table */}
       <Card>
         <CardContent className="p-0">
-          <Table>
+          <Table className="min-w-[860px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Organization</TableHead>
@@ -186,7 +195,7 @@ export function OrganizationsList() {
                   </span>
                 </TableHead>
                 <TableHead>Created</TableHead>
-                <TableHead className="w-[80px]" />
+                <TableHead className="w-[80px] sticky right-0 bg-background z-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -200,7 +209,7 @@ export function OrganizationsList() {
                       <TableCell />
                     </TableRow>
                   ))
-                : filtered.map((org) => (
+                : orgs.map((org) => (
                     <TableRow key={org.id} className="cursor-pointer hover:bg-muted/50">
                       <TableCell
                         className="font-medium"
@@ -238,7 +247,7 @@ export function OrganizationsList() {
                       >
                         {new Date(org.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="sticky right-0 bg-background">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
@@ -295,7 +304,7 @@ export function OrganizationsList() {
                     </TableRow>
                   ))}
 
-              {!isLoading && filtered.length === 0 && (
+              {!isLoading && total === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                     {search
@@ -306,6 +315,18 @@ export function OrganizationsList() {
               )}
             </TableBody>
           </Table>
+          {!isLoading ? (
+            <PaginationControls
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+          ) : null}
         </CardContent>
       </Card>
     </div>

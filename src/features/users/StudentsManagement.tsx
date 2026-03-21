@@ -6,8 +6,8 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Trash2, UserPlus, Mail, Clock, X } from 'lucide-react';
 
-import { listUsers as getUsers, deleteUser } from '@/api/admin.api';
-import { listInvites, createInvite, revokeInvite } from '@/api/invites.api';
+import { listUsersPaginated, deleteUser } from '@/api/admin.api';
+import { listInvitesPaginated, createInvite, revokeInvite } from '@/api/invites.api';
 import { QUERY_KEYS } from '@/config/constants';
 import { User, Invite } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -54,8 +54,6 @@ import {
 import { getInitials } from '@/lib/utils';
 import { PaginationControls } from '@/components/ui/pagination';
 
-const PAGE_SIZE = 10;
-
 function InviteStatusBadge({ status }: { status: Invite['status'] }) {
   const variants: Record<Invite['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
     PENDING: 'secondary',
@@ -72,21 +70,31 @@ export function StudentsManagement() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [usersPage, setUsersPage] = useState(1);
   const [invitesPage, setInvitesPage] = useState(1);
+  const [usersPageSize, setUsersPageSize] = useState(10);
+  const [invitesPageSize, setInvitesPageSize] = useState(10);
 
-  const { data: users, isLoading: usersLoading } = useQuery({
-    queryKey: [QUERY_KEYS.users, 'STUDENT'],
-    queryFn: async () => {
-      const all = await getUsers();
-      return all.filter((u: User) => u.role === 'STUDENT');
-    },
+  const { data: usersResult, isLoading: usersLoading } = useQuery({
+    queryKey: [QUERY_KEYS.users, 'STUDENT', usersPage, usersPageSize],
+    queryFn: () =>
+      listUsersPaginated({
+        page: usersPage,
+        page_size: usersPageSize,
+        sort: '-createdAt',
+        filter: { role: 'STUDENT' },
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
-  const { data: invites, isLoading: invitesLoading } = useQuery({
-    queryKey: [QUERY_KEYS.invites, 'STUDENT'],
-    queryFn: async () => {
-      const all = await listInvites();
-      return all.filter((i: Invite) => i.role === 'STUDENT');
-    },
+  const { data: invitesResult, isLoading: invitesLoading } = useQuery({
+    queryKey: [QUERY_KEYS.invites, 'STUDENT', invitesPage, invitesPageSize],
+    queryFn: () =>
+      listInvitesPaginated({
+        page: invitesPage,
+        page_size: invitesPageSize,
+        sort: '-createdAt',
+        filter: { role: 'STUDENT' },
+      }),
+    placeholderData: (previousData) => previousData,
   });
 
   const inviteMutation = useMutation({
@@ -120,9 +128,11 @@ export function StudentsManagement() {
     onError: () => toast.error('Failed to remove student'),
   });
 
-  const pendingInvites = invites?.filter((i) => i.status === 'PENDING') ?? [];
-  const paginatedUsers = users?.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE) ?? [];
-  const paginatedInvites = invites?.slice((invitesPage - 1) * PAGE_SIZE, invitesPage * PAGE_SIZE) ?? [];
+  const users = usersResult?.data ?? [];
+  const invites = invitesResult?.data ?? [];
+  const usersTotal = usersResult?.pagination.total ?? 0;
+  const invitesTotal = invitesResult?.pagination.total ?? 0;
+  const pendingInvites = invites.filter((i) => i.status === 'PENDING');
 
   return (
     <div className="space-y-6">
@@ -173,7 +183,7 @@ export function StudentsManagement() {
       <Card>
         <CardHeader>
           <CardTitle>Active Students</CardTitle>
-          <CardDescription>{users?.length ?? 0} student{users?.length !== 1 ? 's' : ''}</CardDescription>
+          <CardDescription>{usersTotal} student{usersTotal !== 1 ? 's' : ''}</CardDescription>
         </CardHeader>
         <CardContent>
           {usersLoading ? (
@@ -188,11 +198,11 @@ export function StudentsManagement() {
                     <TableHead>Student</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Joined</TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="w-10 sticky right-0 bg-background z-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginatedUsers.map((user: User) => (
+                  {users.map((user: User) => (
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -207,7 +217,7 @@ export function StudentsManagement() {
                     <TableCell className="text-muted-foreground">
                       {format(new Date(user.createdAt), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="sticky right-0 bg-background">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive">
@@ -235,7 +245,7 @@ export function StudentsManagement() {
                     </TableCell>
                   </TableRow>
                 ))}
-                  {(users?.length ?? 0) === 0 && (
+                  {usersTotal === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground">
                         No students yet. Invite one to get started.
@@ -246,9 +256,13 @@ export function StudentsManagement() {
               </Table>
               <PaginationControls
                 page={usersPage}
-                pageSize={PAGE_SIZE}
-                total={users?.length ?? 0}
+                pageSize={usersPageSize}
+                total={usersTotal}
                 onPageChange={setUsersPage}
+                onPageSizeChange={(nextSize) => {
+                  setUsersPageSize(nextSize);
+                  setUsersPage(1);
+                }}
               />
             </>
           )}
@@ -275,18 +289,18 @@ export function StudentsManagement() {
                     <TableHead>Email</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Expires</TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="w-10 sticky right-0 bg-background z-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {paginatedInvites.map((invite: Invite) => (
+                  {invites.map((invite: Invite) => (
                   <TableRow key={invite.id}>
                     <TableCell className="font-medium">{invite.email}</TableCell>
                     <TableCell><InviteStatusBadge status={invite.status} /></TableCell>
                     <TableCell className="text-muted-foreground">
                       {format(new Date(invite.expiresAt), 'MMM d, yyyy')}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="sticky right-0 bg-background">
                       {invite.status === 'PENDING' && (
                         <Button
                           variant="ghost"
@@ -300,7 +314,7 @@ export function StudentsManagement() {
                     </TableCell>
                   </TableRow>
                 ))}
-                  {(invites?.length ?? 0) === 0 && (
+                  {invitesTotal === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground">
                         No invitations yet
@@ -311,9 +325,13 @@ export function StudentsManagement() {
               </Table>
               <PaginationControls
                 page={invitesPage}
-                pageSize={PAGE_SIZE}
-                total={invites?.length ?? 0}
+                pageSize={invitesPageSize}
+                total={invitesTotal}
                 onPageChange={setInvitesPage}
+                onPageSizeChange={(nextSize) => {
+                  setInvitesPageSize(nextSize);
+                  setInvitesPage(1);
+                }}
               />
             </>
           )}

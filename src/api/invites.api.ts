@@ -1,5 +1,6 @@
 import api from '@/lib/api';
-import type { ApiResponse, Invite } from '@/types';
+import type { ApiResponse, Invite, ListQueryParams, ListResult, PaginatedApiResponse } from '@/types';
+import { toListQueryParams } from './list-query';
 
 export interface CreateInviteParams {
   email: string;
@@ -14,6 +15,13 @@ export interface CreateInviteParams {
 export async function listInvites(): Promise<Invite[]> {
   const { data } = await api.get<ApiResponse<Invite[]>>('/admin/invites');
   return data.data;
+}
+
+export async function listInvitesPaginated(params: ListQueryParams): Promise<ListResult<Invite>> {
+  const { data } = await api.get<PaginatedApiResponse<Invite>>('/admin/invites', {
+    params: toListQueryParams(params),
+  });
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**

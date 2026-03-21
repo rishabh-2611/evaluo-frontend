@@ -20,6 +20,7 @@ import {
 
 import { getAttemptResult as getResult } from '@/api/attempts.api';
 import { QUERY_KEYS, ROUTES } from '@/config/constants';
+import type { QuestionResult } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,25 @@ import { cn } from '@/lib/utils';
 
 interface ResultViewProps {
   attemptId: string;
+}
+
+function formatSelected(qr: QuestionResult) {
+  if (qr.questionType === 'NAT') {
+    return qr.selectedText ? `NAT: ${qr.selectedText}` : 'Not answered';
+  }
+
+  if (qr.questionType === 'TRUE_FALSE') {
+    if (qr.selectedBoolean === null || qr.selectedBoolean === undefined) {
+      return 'Not answered';
+    }
+    return qr.selectedBoolean ? 'True' : 'False';
+  }
+
+  if (qr.questionType === 'MSQ') {
+    return qr.selectedOptionIds?.length ? qr.selectedOptionIds.join(', ') : 'Not answered';
+  }
+
+  return qr.selectedOptionId ? `(${qr.selectedOptionId}) ${qr.selectedOptionText ?? ''}`.trim() : 'Not answered';
 }
 
 export function ResultView({ attemptId }: ResultViewProps) {
@@ -213,15 +233,12 @@ export function ResultView({ attemptId }: ResultViewProps) {
                     <p className="font-medium">
                       {i + 1}. {qr.questionText}
                     </p>
-                    {qr.selectedOptionId &&
-                      qr.selectedOptionId !== qr.correctOptionId && (
-                        <p className="text-sm text-red-600 dark:text-red-400">
-                          Your answer was incorrect
-                        </p>
-                      )}
-                    {!qr.selectedOptionId && (
-                      <p className="text-sm text-muted-foreground">
-                        Not answered
+                    <p className="text-sm text-muted-foreground">
+                      Your answer: {formatSelected(qr)}
+                    </p>
+                    {!qr.isCorrect && (
+                      <p className="text-sm text-red-600 dark:text-red-400">
+                        Your answer was incorrect
                       </p>
                     )}
                     {qr.explanation && (

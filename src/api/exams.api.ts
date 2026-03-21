@@ -1,5 +1,15 @@
 import api from '@/lib/api';
-import type { ApiResponse, Exam, ExamDetail, Attempt, Result } from '@/types';
+import type {
+  ApiResponse,
+  Attempt,
+  Exam,
+  ExamDetail,
+  ListQueryParams,
+  ListResult,
+  PaginatedApiResponse,
+  Result,
+} from '@/types';
+import { toListQueryParams } from './list-query';
 
 // ── Request types ────────────────────────────────────────────────────────────
 
@@ -36,6 +46,13 @@ export async function getAvailableExams(): Promise<Exam[]> {
 export async function getExams(): Promise<Exam[]> {
   const { data } = await api.get<ApiResponse<Exam[]>>('/exams');
   return data.data;
+}
+
+export async function getExamsPaginated(params: ListQueryParams): Promise<ListResult<Exam>> {
+  const { data } = await api.get<PaginatedApiResponse<Exam>>('/exams', {
+    params: toListQueryParams(params),
+  });
+  return { data: data.data, pagination: data.pagination };
 }
 
 /**
